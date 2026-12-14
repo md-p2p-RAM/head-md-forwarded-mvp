@@ -350,11 +350,11 @@ async function scene1() {
   label("camille", "aujourd'hui · 19h58");
   quiet = false;
 
-  // black; woken or not, her first message comes after 2 s without a click
+  // black; woken or not, her first message comes after 12 s without a click
   blackOn();
   setWakeable(true);
   setUnlockable(true);
-  await idle(2000);
+  await idle(12000);
   setWakeable(false);
   if (!$("asleep").hidden) { blackOff(); lockScreen("19h58"); }
   // her message in two: clicked quickly, the chat shows her still writing the second
