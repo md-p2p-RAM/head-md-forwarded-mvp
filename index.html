@@ -1,11 +1,59 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>head-md-transferer-mvp</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forwarded · MVP</title>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>head-md-transferer-mvp</h1>
+<!-- every .boil holds two drawings of the same thing, shown in turn (old film) -->
+<main class="stage">
+  <div class="phone">
+    <div class="screen" id="screen">
+
+      <!-- the clock: start and end -->
+      <div id="lock" class="lock" hidden>
+        <p class="clock-time" id="clock-time"></p>
+        <div class="clock">
+          <span class="boil face"><img src="assets/ui/ui_clock_00.png" alt=""><img src="assets/ui/ui_clock_01.png" alt=""></span>
+          <span class="arm short boil" id="hour"><img src="assets/ui/ui_short-arm_00.png" alt=""><img src="assets/ui/ui_short-arm_01.png" alt=""></span>
+          <span class="arm long boil" id="minute"><img src="assets/ui/ui_long-arm_00.png" alt=""><img src="assets/ui/ui_long-arm_01.png" alt=""></span>
+        </div>
+        <div class="lock-below" id="lock-below"></div>
+      </div>
+
+      <!-- contacts: the ruled page, names on its lines -->
+      <div id="contacts" class="contacts" hidden>
+        <div class="contacts-page">
+          <img src="assets/ui/ui_contacts.png" alt="contacts">
+          <div id="chat-list"></div>
+        </div>
+      </div>
+
+      <!-- a chat -->
+      <div id="chat" class="chat" hidden>
+        <header class="app-header">
+          <button class="back" id="back" aria-label="Retour aux contacts">‹</button>
+          <img class="avatar" id="chat-avatar" src="" alt="">
+          <h2 id="chat-name"></h2>
+        </header>
+        <div id="conversations"></div>
+        <div class="composer-area" id="composer"></div>
+      </div>
+
+      <!-- a notification over the open app -->
+      <div id="banner" class="banner" hidden></div>
+    </div>
+
+    <!-- the phone asleep: the black drawing, over the screen -->
+    <span class="boil black" id="asleep" hidden><img src="assets/ui/ui_phone-black_00.png" alt=""><img src="assets/ui/ui_phone-black_01.png" alt=""></span>
+    <!-- the drawn outline, over everything -->
+    <span class="boil case"><img src="assets/ui/ui_phone-case_00.png" alt=""><img src="assets/ui/ui_phone-case_01.png" alt=""></span>
+  </div>
+</main>
+<!-- the video's sound: Last Friday Night, Simlish -->
+<audio id="song" src="assets/sound/last-friday-night_simlish.m4a" preload="auto"></audio>
+<script src="js/script.js"></script>
 </body>
 </html>

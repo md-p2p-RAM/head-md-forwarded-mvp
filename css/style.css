@@ -1,0 +1,146 @@
+/* MVP · the drawn look: the phone case, the clock and its hands, the ruled contacts page, the ochre notification and
+   the portraits are drawings (assets/); names and messages are set in the handwriting font.
+   No transitions, except the clock's hands turning.
+   Drawings that come in two versions (.boil) take turns, like an old film: body.alt shows the second. */
+
+/* the handwriting font, inside the mvp so it works on its own (online too) */
+@font-face { font-family: "Patrick Hand"; src: url("../assets/fonts/patrick-hand.woff2") format("woff2"); font-display: block; }
+
+:root {
+  --ink: #161616; --grey: #8a8a8a; --paper: #fff;
+  --red: #EB4D27;      /* the hour hand, the margin */
+  --blue: #275CEA;     /* the minute hand, Moi */
+  --ochre: #EEAD3E;    /* the notification, the names */
+  --green: #5BB232;    /* the fourth colour, not used yet */
+  --rule: 1.5px;
+  font-family: "Patrick Hand", "Comic Sans MS", cursive; color: var(--ink); background: var(--paper);
+  font-size: 18px; font-synthesis: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+p, h1, h2, h3 { margin: 0; font-weight: 400; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; text-align: left; }
+button:disabled { cursor: default; }
+img { display: block; }
+[hidden] { display: none !important; }
+
+/* over something to click: the hand and a thin underline on its words, nothing else */
+.row:not(:disabled):hover .row-name, .primary:hover {
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+/* paper grain over everything */
+body::after { content: ""; position: fixed; inset: 0; z-index: 1000; pointer-events: none; mix-blend-mode: multiply; opacity: .5;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .42 0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* the page and the phone: the drawn case on top, the screen inside its line */
+.stage { min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+.phone { position: relative; height: min(760px, calc(100dvh - 48px)); aspect-ratio: 2044 / 3426; flex-shrink: 0; }
+.boil { display: block; }
+.boil > img:nth-child(2), body.alt .boil > img:nth-child(1) { display: none; }
+body.alt .boil > img:nth-child(2) { display: block; }
+.case, .black { position: absolute; inset: 0; }
+.case { pointer-events: none; }
+.case { z-index: 50; }
+.black { z-index: 45; }
+/* at the start the black can be clicked (it wakes the phone), and the clock (it opens the contacts) */
+.black.wakeable, .lock.unlockable { cursor: pointer; }
+.case img, .black img { width: 100%; height: 100%; }
+.screen { position: absolute; inset: 1.3% 2.3%; border-radius: 6% / 3.6%; overflow: hidden; background: var(--paper);
+  display: flex; flex-direction: column; }
+.screen > div:not(.asleep) { flex: 1; min-height: 0; }
+
+/* the clock */
+.lock { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; }
+.clock-time { margin-bottom: 20px; font-size: 44px; line-height: 1; text-align: center; }
+.clock { position: relative; width: 78%; aspect-ratio: 1630 / 1640; }
+.clock .face img { width: 100%; height: 100%; }
+/* each hand drawn upright, its foot on the centre pin (measured on the drawing) */
+.arm { position: absolute; }
+.arm img { width: 100%; height: 100%; }
+.arm.long  { left: 48.1%;  top: 7.62%;  width: 5.4%;  height: 42.93%; transform-origin: 50% 98.3%; }
+.arm.short { left: 47.85%; top: 26.77%; width: 5.89%; height: 24.76%; transform-origin: 50% 93.1%; }
+.lock-below { width: 100%; aspect-ratio: 1721 / 655; flex-shrink: 0; margin-top: 52px; display: flex; flex-direction: column; align-items: center; }
+.ellipsis-caption { font-size: 20px; color: var(--grey); margin-bottom: 12px; }
+
+/* a sleeping phone: black */
+
+/* the notification: the drawn ochre block */
+.lock-notice { isolation: isolate; position: relative; display: flex; align-items: center; gap: 5%; width: 100%; aspect-ratio: 1721 / 655; padding: 5% 7% 5% 6%;
+  font-size: 21px; line-height: 1.2; }
+.lock-notice::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: url("../assets/ui/ui_notification.png") center / 100% 100% no-repeat; }
+/* hovered: the ochre turns red-orange (the same drawing, recoloured) */
+.lock-notice:hover::before { background-image: url("../assets/ui/ui_notification_hover.png"); }
+.lock-notice > img { height: 78%; width: auto; max-width: 26%; object-fit: contain; flex-shrink: 0; }
+.lock-notice > span { flex: 1; min-width: 0; }
+.lock-notice b { display: block; font-size: 26px; font-weight: 400; line-height: 1.1; }
+.lock-notice i { display: block; font-style: normal; }
+/* over an open app: the notification at the top of the screen */
+.banner { position: absolute; top: 3%; left: 4%; right: 4%; z-index: 30; isolation: isolate; }
+
+/* contacts: the ruled page; each row sits between two of its lines (positions from the drawing) */
+.contacts { overflow: auto; }
+.contacts-page { position: relative; }
+.contacts-page > img { width: 100%; height: auto; }
+.row { position: absolute; left: 0; right: 0; display: flex; align-items: center; }
+.row .avatar { width: 25.4%; height: 82%; object-fit: contain; padding: 0 4%; }
+.row-name { flex: 1; min-width: 0; padding-left: 5%; font-size: 30px; line-height: 1; white-space: nowrap; }
+.row .smiley { height: 34%; margin-right: 8%; }
+.row:disabled .row-name { color: #b3b3b3; }
+.row:disabled .avatar { opacity: .35; }
+.unread-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--blue); margin-right: 8%; }
+
+/* a chat */
+.chat { display: flex; flex-direction: column; }
+.app-header { flex-shrink: 0; height: 72px; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 4px; border-bottom: var(--rule) solid var(--ink); }
+.app-header .back { width: 24px; font-size: 30px; line-height: 1; color: var(--grey); text-align: center; }
+.app-header .avatar { height: 100%; width: auto; max-width: 70px; object-fit: contain; }
+.app-header h2 { flex: 1; min-width: 0; padding-left: 6px; font-size: 34px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+#conversations { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.conversation { flex: 1; overflow-y: auto; padding: 4px 22px 18px; scrollbar-width: thin; }
+.time-label { text-align: center; color: var(--grey); font-size: 14px; padding: 16px 0 4px; }
+.system { text-align: center; color: var(--grey); font-size: 15px; padding: 4px 0; }
+.message { margin: 12px 0; }
+.message-author { color: var(--ochre); font-size: 16px; line-height: 1.1; margin-bottom: 2px; }
+.message > p { font-size: 24px; line-height: 1.2; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* my own messages: on the right, under a blue Moi */
+.message.mine { text-align: right; }
+.message.mine .message-author { color: var(--blue); }
+.message.mine .meme { margin-left: auto; }
+.message > p.deleted { font-size: 18px; color: var(--grey); }
+/* the drawn emoji: the size of the words around them, big when alone */
+.emoji { display: inline-block; height: 1.15em; width: auto; vertical-align: -0.2em; }
+.message > p.big .emoji { height: 52px; vertical-align: 0; }
+.replies > button.big .emoji { height: 34px; vertical-align: 0; }
+
+/* the video in the chat: the drawing (its frame and round play button drawn in); the drawn button plays the song */
+.media-wrap { position: relative; margin-top: 6px; }
+.media-wrap > img { width: 100%; height: auto; }
+.play-hit { position: absolute; left: 42.7%; top: 81.8%; width: 13.3%; height: 17.3%; border-radius: 50%; }
+/* a meme: the same drawing without its play button, a caption on top */
+.meme { display: flex; flex-direction: column; margin-top: 6px; }
+.meme strong { padding: 0 10px 4px; text-align: center; font-size: 19px; line-height: 1.2; font-weight: 400; }
+.meme .crop { aspect-ratio: 947 / 580; overflow: hidden; }
+.meme .crop img { width: 100%; height: auto; }
+
+.typing { display: flex; gap: 5px; padding: 10px 2px 4px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--grey); }
+
+/* the player's replies: written lines, under a line */
+.composer-area { flex-shrink: 0; max-height: 50%; overflow: auto; padding: 8px 22px 26px; border-top: var(--rule) solid var(--ink); }
+.replies { display: flex; flex-direction: column; }
+.replies > button { display: block; width: fit-content; max-width: 100%; margin: 3px 0; padding: 4px 6px; font-size: 21px; line-height: 1.2; color: #4a4a4a; }
+/* hovered: the marker highlight behind the words, nothing else */
+.replies > button:hover { background: url("../assets/ui/ui_highlight.png") center / 100% 100% no-repeat; color: var(--ink); }
+
+/* the end */
+.primary { margin-top: 18px; font-size: 22px; }
+
+@media (max-width: 500px) {
+  .stage { padding: 0; display: block; }
+  .phone { width: 100%; height: 100dvh; aspect-ratio: auto; }
+  .case { display: none; }
+  .black { inset: 0; }
+  .screen { inset: 0; border-radius: 0; }
+}
