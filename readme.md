@@ -1,9 +1,8 @@
-# head-md-transferer-mvp
+# TRANSFÉRÉE
 
-Projet HEAD – Genève, Media Design (2026–2027).
+—HEAD Genève, MD1 (2026)
 
-Forwarded · MVP: scenes 1 and 2 (Camille, the AirPods; the REQUINS group, Léa's video).
-Online: https://md-p2p-ram.github.io/head-md-forwarded-mvp/
+https://md-p2p-ram.github.io/head-md-forwarded-mvp/
 
 ## What's here
 
