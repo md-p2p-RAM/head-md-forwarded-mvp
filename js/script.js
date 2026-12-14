@@ -88,20 +88,18 @@ function notice(from, text, onclick) {
 }
 
 // a new message in a chat that isn't open: its notification, under the clock or over the open app.
-// It never stops the story: if it isn't clicked, the next message replaces it.
+// It never stops the story. Notifications pile up like post-its: each new one lands on the others,
+// a little shifted and tilted; opening a chat clears the pile.
+const TILTS = [[0, 0, -1.2], [5, -4, 1.6], [-4, 3, -2.4], [3, 5, 0.8], [-6, -2, 2.2], [2, -5, -0.6]];
 function notify(id, who, text, media) {
   const what = media ? (media.kind === "video" ? "a envoyé une vidéo" : "a envoyé une image") : text;
   const line = id === "requins" ? `${who} : ${what}` : (media ? `${who} ${what}` : what);
   const n = notice(id, line, () => openChat(id));
-  if (!$("lock").hidden) {
-    const below = $("lock-below");
-    below.innerHTML = "";
-    below.appendChild(n);
-  } else {
-    $("banner").innerHTML = "";
-    $("banner").appendChild(n);
-    $("banner").hidden = false;
-  }
+  const pile = !$("lock").hidden ? $("lock-below") : $("banner");
+  const [x, y, r] = TILTS[pile.querySelectorAll(".lock-notice").length % TILTS.length];
+  n.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg)`;
+  pile.appendChild(n);
+  pile.hidden = false;
 }
 
 const blackOn = () => { $("asleep").hidden = false; };
@@ -109,10 +107,12 @@ const blackOff = () => { $("asleep").hidden = true; };
 
 // at the start: a click on the black wakes the phone (the clock), a click on the clock opens the contacts
 let wakeable = false, unlockable = false;
+let woken = null;   // set during the black at the start: called when the phone is woken by a click
 $("asleep").onclick = () => {
   if (!wakeable) return;
   blackOff();
   lockScreen("19h58");
+  if (woken) woken();
 };
 $("lock").onclick = (e) => {
   if (unlockable && !e.target.closest(".lock-notice")) openContacts();
@@ -166,6 +166,7 @@ function openChat(id) {
   chats[id].opened = true;
   if (chats[id].onOpen) chats[id].onOpen();
   $("banner").hidden = true;
+  $("banner").innerHTML = "";
   $("chat-name").textContent = chats[id].name;
   $("chat-avatar").src = art(chats[id].avatar);
   drawReplies();
@@ -354,7 +355,9 @@ async function scene1() {
   blackOn();
   setWakeable(true);
   setUnlockable(true);
-  await idle(12000);
+  // 12 s without a click, or 1 s after a click wakes the phone
+  await Promise.race([idle(12000), new Promise((r) => { woken = () => sleep(1000).then(r); })]);
+  woken = null;
   setWakeable(false);
   if (!$("asleep").hidden) { blackOff(); lockScreen("19h58"); }
   // her message in two: clicked quickly, the chat shows her still writing the second
@@ -437,9 +440,9 @@ async function scene2() {
   await say("requins", "Mia", "gros match ! vasiii", null, GAP);
   await say("requins", "Léa", "je vais au marché avec ma famille", null, GAP);
   await say("requins", "Léa", "zzzz", null, GAP);
-  // right after Léa's zzzz, if the group still isn't open: Luca asks Camille
+  // right after Léa's zzzz, if the group still isn't open: Luca asks you
   if (!chats.requins.opened) {
-    await say("requins", "Luca", "@camille tu seras là toi ?", null, 1500);
+    await say("requins", "Luca", "@toi tu seras là ?", null, 1500);
     lucaAt = Date.now();
   }
   // Léa's video: at least 7 s after Luca's last message
@@ -453,7 +456,7 @@ async function scene2() {
     "faire un meme",
     "c'est pas drôle, est-ce que Camille est d'accord avec ça ?",
     "💀",
-  ], 5);
+  ], 12);
 
   if (pick === 0) {
     put("requins", ME, "", { kind: "meme", caption: "moi à 3h du mat au karaoké" });
@@ -476,7 +479,9 @@ async function scene2() {
     if (pick === 2) put("requins", ME, "💀");
     await say("requins", "Luca", "vous le trouvez cmt ?", null, 900);
   }
-  await sleep(3000);
+  // the last word: Camille
+  await say("camille", "Camille", "t'es dans le groupe avec luca et léa ?", null, 3000);
+  await sleep(5000);
 }
 
 // ---------- the end of the MVP ----------

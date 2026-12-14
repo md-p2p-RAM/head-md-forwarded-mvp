@@ -59,7 +59,7 @@ body.alt .boil > img:nth-child(2) { display: block; }
 .arm img { width: 100%; height: 100%; }
 .arm.long  { left: 48.1%;  top: 7.62%;  width: 5.4%;  height: 42.93%; transform-origin: 50% 98.3%; }
 .arm.short { left: 47.85%; top: 26.77%; width: 5.89%; height: 24.76%; transform-origin: 50% 93.1%; }
-.lock-below { width: 100%; aspect-ratio: 1721 / 655; flex-shrink: 0; margin-top: 52px; display: flex; flex-direction: column; align-items: center; }
+.lock-below { position: relative; width: 100%; aspect-ratio: 1721 / 655; flex-shrink: 0; margin-top: 52px; display: flex; flex-direction: column; align-items: center; }
 .ellipsis-caption { font-size: 20px; color: var(--grey); margin-bottom: 12px; }
 
 /* a sleeping phone: black */
@@ -76,7 +76,9 @@ body.alt .boil > img:nth-child(2) { display: block; }
 .lock-notice b { display: block; font-size: 26px; font-weight: 400; line-height: 1.1; }
 .lock-notice i { display: block; font-style: normal; }
 /* over an open app: the notification at the top of the screen */
-.banner { position: absolute; top: 3%; left: 4%; right: 4%; z-index: 30; isolation: isolate; }
+.banner { position: absolute; top: 3%; left: 4%; right: 4%; z-index: 30; isolation: isolate; aspect-ratio: 1721 / 655; }
+/* the pile: every notification in the same place, the newest on top (its shift and tilt set in script.js) */
+.lock-below > .lock-notice, .banner > .lock-notice { position: absolute; top: 0; left: 0; }
 
 /* contacts: the ruled page; each row sits between two of its lines (positions from the drawing) */
 .contacts { overflow: auto; }
@@ -130,9 +132,10 @@ body.alt .boil > img:nth-child(2) { display: block; }
 /* the player's replies: written lines, under a line */
 .composer-area { flex-shrink: 0; max-height: 50%; overflow: auto; padding: 8px 22px 26px; border-top: var(--rule) solid var(--ink); }
 .replies { display: flex; flex-direction: column; }
-.replies > button { display: block; width: fit-content; max-width: 100%; margin: 3px 0; padding: 4px 6px; font-size: 21px; line-height: 1.2; color: #4a4a4a; }
-/* hovered: the marker highlight behind the words, nothing else */
-.replies > button:hover { background: url("../assets/ui/ui_highlight.png") center / 100% 100% no-repeat; color: var(--ink); }
+.replies > button { display: block; width: fit-content; max-width: 100%; margin: 3px 0; padding: 4px 6px; font-size: 21px; line-height: 1.2; color: #4a4a4a;
+  background: url("../assets/ui/ui_highlight.png") left center / 0% 100% no-repeat; }
+/* hovered: the marker drawn behind the words from left to right, as if highlighting; gone at once when the pointer leaves */
+.replies > button:hover { background-size: 100% 100%; transition: background-size .4s ease-out; color: var(--ink); }
 
 /* the end */
 .primary { margin-top: 18px; font-size: 22px; }
