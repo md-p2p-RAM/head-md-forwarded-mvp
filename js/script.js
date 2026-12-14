@@ -359,7 +359,8 @@ async function scene1() {
   if (!$("asleep").hidden) { blackOff(); lockScreen("19h58"); }
   // her message in two: clicked quickly, the chat shows her still writing the second
   put("camille", "Camille", "trop désolée 😭");
-  await say("camille", "Camille", "j'ai pris tes AirPods sans faire exprès", null, 1300);
+  // 4 s between her two messages: 2.1 s of nothing, then 1.9 s of dots
+  await say("camille", "Camille", "j'ai pris tes AirPods sans faire exprès", null, 2100, 1900);
 
   const first = ["trop bien, je les cherchais partout !", "pas de souci, ça arrive", "t'es vraiment tête en l'air, j'en avais besoin"];
   const a = await choose("camille", first);
