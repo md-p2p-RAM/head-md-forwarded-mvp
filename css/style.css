@@ -257,14 +257,16 @@ body.alt .boil > img:nth-child(2) { display: block; }
 #conversations { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* someone writing in the group: their face rises out of the bottom line, the three dots over the head; the bottom
    part stays hidden under the line. The conversation makes room while someone is there */
-.peek { position: absolute; bottom: calc(var(--line-h) / 2); left: 22px; z-index: 2; height: 74px; width: 56px;
+.peek { position: absolute; bottom: calc(var(--line-h) / 2); left: 22px; z-index: 2; height: 60px; width: 56px;
   overflow: hidden; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .peek + .peek { left: 84px; }
 .peek + .peek + .peek { left: 146px; }
-.peek .typing { padding: 0 0 4px; flex-shrink: 0; }
+/* the dots on the lower part of the face, a thin white halo so they read over the drawing */
+.peek .typing { position: absolute; z-index: 1; left: 50%; bottom: 4px; margin-left: -24px; width: 48px; height: 17px; padding: 0;
+  filter: drop-shadow(0 0 1.5px var(--paper)) drop-shadow(0 0 1.5px var(--paper)) drop-shadow(0 0 1.5px var(--paper)); }
 .peek img { width: 56px; height: 60px; object-fit: cover; object-position: top; animation: peek-up .45s ease-out both; }
 @keyframes peek-up { from { transform: translateY(100%); } }
-#conversations:has(.peek:not([hidden])) .conversation { padding-bottom: 84px; }
+#conversations:has(.peek:not([hidden])) .conversation { padding-bottom: 70px; }
 .conversation { flex: 1; overflow-y: auto; padding: 4px 22px 18px; scrollbar-width: thin; }
 .time-label { text-align: center; color: var(--green); font-size: 14px; padding: 16px 0 4px; }
 .system { text-align: center; color: var(--green); font-size: 15px; padding: 4px 0; }
@@ -291,8 +293,11 @@ body.alt .boil > img:nth-child(2) { display: block; }
 .meme .crop { aspect-ratio: 947 / 580; overflow: hidden; }
 .meme .crop img { width: 100%; height: auto; }
 
-.typing { display: flex; gap: 5px; padding: 10px 2px 4px; }
-.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--grey); }
+/* someone writing: the drawn dots (assets/ui-chat/ui_dots.png, four frames side by side, about six a second) */
+.typing { width: 51px; height: 18px; margin: 8px 0 2px; background: url("../assets/ui-chat/ui_dots.png") 0 0 / 400% 100% no-repeat;
+  animation: dots-run .667s steps(4) infinite; }
+.typing i { display: none; }
+@keyframes dots-run { to { background-position: 133.333% 0; } }
 
 /* the player's replies: written lines, under the drawn line (#conversations::after) */
 .composer-area { flex-shrink: 0; max-height: 50%; overflow: auto; padding: 4px 22px 20px; }

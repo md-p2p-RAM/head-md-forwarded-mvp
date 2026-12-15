@@ -1,4 +1,4 @@
-# transferee
+# TRANSFERÉE
 
 —HEAD Genève, MD1 (2026)
 
@@ -22,6 +22,8 @@ https://md-p2p-ram.github.io/head-md-forwarded-mvp/
   - `media/` the video's still (`msg_video.png`)
   - `sound/` the video's sound
   - `fonts/` the handwriting font
+
+- `experience.json`, `icon.png`, `preview.webp`: for the class launcher (title, description, icon, preview)
 
 Plain files, no build: double-click `index.html` to play it.
 
