@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forwarded · MVP</title>
-<link rel="stylesheet" href="css/style.css">
+<title>transferee · 0.03</title>
+<!-- read fresh at every opening (a number after "?"), so the browser never shows yesterday's look or story -->
+<script>document.write(`<link rel="stylesheet" href="css/style.css?${Date.now()}">`);</script>
 </head>
 <body>
 <!-- every .boil holds two drawings of the same thing, shown in turn (old film) -->
@@ -16,17 +17,17 @@
       <div id="lock" class="lock" hidden>
         <p class="clock-time" id="clock-time"></p>
         <div class="clock">
-          <span class="boil face"><img src="assets/ui/ui_clock_00.png" alt=""><img src="assets/ui/ui_clock_01.png" alt=""></span>
-          <span class="arm short boil" id="hour"><img src="assets/ui/ui_short-arm_00.png" alt=""><img src="assets/ui/ui_short-arm_01.png" alt=""></span>
-          <span class="arm long boil" id="minute"><img src="assets/ui/ui_long-arm_00.png" alt=""><img src="assets/ui/ui_long-arm_01.png" alt=""></span>
+          <span class="boil face"><img src="assets/ui-lock/ui_clock_00.png" alt=""><img src="assets/ui-lock/ui_clock_01.png" alt=""></span>
+          <span class="arm short boil" id="hour"><img src="assets/ui-lock/ui_short-arm_00.png" alt=""><img src="assets/ui-lock/ui_short-arm_01.png" alt=""></span>
+          <span class="arm long boil" id="minute"><img src="assets/ui-lock/ui_long-arm_00.png" alt=""><img src="assets/ui-lock/ui_long-arm_01.png" alt=""></span>
         </div>
         <div class="lock-below" id="lock-below"></div>
       </div>
 
-      <!-- contacts: the ruled page, names on its lines -->
+      <!-- contacts: the drawn title, then the rows, ruled by drawn lines (in style.css) -->
       <div id="contacts" class="contacts" hidden>
         <div class="contacts-page">
-          <img src="assets/ui/ui_contacts.png" alt="contacts">
+          <img class="contacts-title" src="assets/ui-contacts/ui_contacts-title.png" alt="contacts">
           <div id="chat-list"></div>
         </div>
       </div>
@@ -36,6 +37,9 @@
         <header class="app-header">
           <button class="back" id="back" aria-label="Retour aux contacts">‹</button>
           <img class="avatar" id="chat-avatar" src="" alt="">
+          <!-- REQUINS: four faces instead of the one picture (Léa, Sarah | the group, Luca); two halves, so the
+               name comes after all four (data-group="row" on <html>) or before them ("right") -->
+          <span class="faces" id="chat-faces" hidden><span class="faces-l"></span><span class="faces-r"></span></span>
           <h2 id="chat-name"></h2>
         </header>
         <div id="conversations"></div>
@@ -47,13 +51,27 @@
     </div>
 
     <!-- the phone asleep: the black drawing, over the screen -->
-    <span class="boil black" id="asleep" hidden><img src="assets/ui/ui_phone-black_00.png" alt=""><img src="assets/ui/ui_phone-black_01.png" alt=""></span>
+    <span class="boil black" id="asleep" hidden><img src="assets/ui-lock/ui_phone-black_00.png" alt=""><img src="assets/ui-lock/ui_phone-black_01.png" alt=""></span>
+    <!-- the black's own words: « Lundi, 7h58. », « À suivre… », « Fin. »… and the large REJOUER -->
+    <div class="endcard" id="endcard" hidden></div>
     <!-- the drawn outline, over everything -->
-    <span class="boil case"><img src="assets/ui/ui_phone-case_00.png" alt=""><img src="assets/ui/ui_phone-case_01.png" alt=""></span>
+    <span class="boil case"><img src="assets/ui-lock/ui_phone-case_00.png" alt=""><img src="assets/ui-lock/ui_phone-case_01.png" alt=""></span>
   </div>
 </main>
+<!-- dev: to compare, outside the phone; shown only by the bar's dev square (data-dev-on on <html>) -->
+<aside class="dev-panel" id="dev-panel" data-dev hidden>
+  <button type="button" data-set="hl" data-a="reveal" data-b="instant">highlight <span></span></button>
+  <button type="button" data-set="hl-art" data-a="blue" data-b="yellow">drawing <span></span></button>
+  <button type="button" data-set="group" data-a="row" data-b="right">REQUINS <span></span></button>
+  <button type="button" data-set="arrive" data-a="unroll" data-b="instant">arrival <span></span></button>
+  <button type="button" data-set="fold" data-a="bottom" data-b="top">corner <span></span></button>
+  <!-- moving in the story: back to the last reply, the others paused, the tree of every step (click one to go there) -->
+  <span class="dev-story"><button type="button" id="dev-back">← back</button><button type="button" id="dev-pause" aria-pressed="false">❚❚ pause</button><button type="button" id="dev-tree" aria-pressed="false">tree</button><span id="dev-at"></span></span>
+</aside>
+<aside class="tree" id="tree" data-dev hidden></aside>
 <!-- the video's sound: Last Friday Night, Simlish -->
 <audio id="song" src="assets/sound/last-friday-night_simlish.m4a" preload="auto"></audio>
-<script src="js/script.js"></script>
+<!-- the story, the project's (one for every version), then this version's way of showing it -->
+<script>document.write(`<script src="story.js?${Date.now()}"><\/script><script src="js/script.js?${Date.now()}"><\/script>`);</script>
 </body>
 </html>

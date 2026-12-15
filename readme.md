@@ -1,4 +1,4 @@
-# TRANSFÉRÉE
+# transferee
 
 —HEAD Genève, MD1 (2026)
 
@@ -7,36 +7,47 @@ https://md-p2p-ram.github.io/head-md-forwarded-mvp/
 ## What's here
 
 - `index.html`: the page
+- `story.js`: the story, as steps (every message, reply, branch and timing); the same steps as `dialogues.md` in the
+  project folder
+- `js/script.js`: plays the story (chats, notifications, replies) and the dev tools
 - `css/style.css`: the look
-- `js/script.js`: the story (messages, replies, timings)
 - `assets/`
   - `characters/` portraits (`char_…`)
   - `groups/` group pictures (`group_…`)
-  - `ui/` phone, clock, contacts page, notification, highlight (`ui_…`)
-  - `symbols/` drawn emoji (`emoji_…`)
+  - `ui-lock/` phone, clock and its hands, highlight
+  - `ui-global/` the drawn lines (black lying, red upright, six of each), the notification post-its
+  - `ui-contacts/` the contacts title, smileys
+  - `ui-symbols/` drawn emoji (`emoji_…`)
+  - `ui_notifications/` the post-it's arrival (`notif_in.png`, five frames)
   - `media/` the video's still (`msg_video.png`)
   - `sound/` the video's sound
   - `fonts/` the handwriting font
 
 Plain files, no build: double-click `index.html` to play it.
 
+## Dev
+
+**Cmd+E** (Ctrl+E) shows and hides the dev panel, bottom left:
+- switches to compare: the highlight (revealed left to right or at once), its drawing (blue or yellow), the REQUINS
+  header (the faces before or after the name), the post-it's arrival (unrolled or at once), its folded corner
+- **← back**: the last reply again, as things were before it
+- **❚❚ pause**: the others stop (messages, writing, the time to answer)
+- **tree**: every step and its branches; click one to go there at once
+
 ## Publishing from the terminal
 
-This folder lives inside the project's repository (`–26-11-17_play-2-prev`); the online page is the repository
-`md-p2p-RAM/head-md-forwarded-mvp`, whose `main` branch GitHub Pages publishes. Run these from the project folder.
+In the project (`–26-11-17_play-2-prev`), the page is the folder `v03/` with `story.js` beside it (one story for
+every version). The online page is the repository `md-p2p-RAM/head-md-forwarded-mvp`, whose `main` branch GitHub
+Pages publishes: there, `story.js` sits next to `index.html`, which loads it from there.
 
 Once, to tell git where the online page is (already done on rai's Mac):
 
     git remote add pages https://github.com/md-p2p-RAM/head-md-forwarded-mvp.git
 
-Each time you want the page online:
+Each time, first see whether someone changed the page online (and bring it into the project):
 
-    git add mvp
-    git commit -m "what changed"
     git fetch pages main
-    C=$(git commit-tree HEAD:mvp -p pages/main -m "title" -m "details")
-    git push pages $C:main
+    git diff --stat pages/main HEAD:v03
 
-1–2 save your changes in the project. 3 fetches the online page's latest state. 4 makes one new version of the
-online page from the `mvp` folder as it is now, on top of the online history, with a title and details.
-5 sends it. The page updates about a minute later.
+Then Claude makes one new version of the online page from `v03/` and `story.js`, on top of the online history,
+and sends it. The page updates about a minute later.

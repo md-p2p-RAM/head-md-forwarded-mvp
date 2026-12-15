@@ -1,15 +1,43 @@
-// Forwarded · MVP: scenes 1 and 2 of the script, with the drawings in assets/. Plain script, opens from the disk.
+// transferee · 0.03: the phone, drawn (assets/), playing the story of ../story.js step by step.
+// The story is the project's, not this version's: this file only shows it. Plain script, opens from the disk.
 
 const $ = (id) => document.getElementById(id);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const art = (path) => "assets/" + path + ".png";
 const ME = "Moi";
+
+// the pace, so the game breathes: tune here
+const PACE = {
+  replies: 1800,   // ms between the last message and the replies appearing (time to read)
+  between: 1500,   // ms before someone starts writing, when the story doesn't say
+  typing: [900, 40, 2800],   // the dots: at least, per letter, at most (when the story doesn't say)
+  media: 1800,     // the dots before a picture
+};
+
+// ---------- time: one clock for the story, that dev can pause ----------
+// Every wait of the story (dots, pauses, the 12 s to answer) runs on this clock: paused, the others stop writing.
+// `run` counts the plays: going back or jumping starts a new one, and the old one's waits never end.
+// `instant`: while going back or jumping, the story is replayed at once up to the chosen step.
+
+let vnow = 0, paused = false, run = 0, instant = false;
+const timers = new Set();
+let lastTick = performance.now();
+setInterval(() => {
+  const t = performance.now();
+  if (!paused) vnow += t - lastTick;
+  lastTick = t;
+  for (const tm of [...timers]) if (tm.at <= vnow) { timers.delete(tm); tm.fn(); }
+}, 30);
+function sleep(ms) {
+  if (instant) return Promise.resolve();
+  const g = run;
+  return new Promise((r) => timers.add({ at: vnow + ms, fn: () => { if (g === run) r(); } }));
+}
 
 // the video: a still drawing (frame and play button drawn in); its sound is the song
 const VIDEO = "assets/media/msg_video.png";
 
 // the drawn emoji: these characters show as drawings wherever they're written
-const EMOJI = { "❤️": "symbols/emoji_heart", "💀": "symbols/emoji_skull", "😭": "symbols/emoji_cry" };
+const EMOJI = { "❤️": "ui-symbols/emoji_heart", "💀": "ui-symbols/emoji_skull", "😭": "ui-symbols/emoji_cry" };
 // write `text` into `el`, the drawn emoji as pictures; a message of emoji only gets them big
 function fill(el, text) {
   el.textContent = "";
@@ -30,7 +58,11 @@ function fill(el, text) {
 
 const chats = {
   camille: { name: "Camille", avatar: "characters/char_camille" },
-  requins: { name: "REQUINS", avatar: "groups/group_requin" },
+  requins: { name: "REQUINS", avatar: "groups/group_requin",
+    // its header: four faces, before or after the name (the last one is Luca)
+    faces: [["characters/char_lea", "characters/char_sarah"], ["groups/group_requin", "characters/char_thomas"]] },
+  // Luca (drawn as char_thomas): a friend, their chat already there (Naruto)
+  luca: { name: "Luca", avatar: "characters/char_thomas", smiley: "ui-contacts/ui_smiley_thomas" },
 };
 
 // ---------- the clock ----------
@@ -61,18 +93,11 @@ function only(id) {
   for (const s of ["lock", "contacts", "chat"]) $(s).hidden = s !== id;
 }
 
-// the clock, with a caption under it
-function lockScreen(time, caption) {
+// the clock, nothing under it
+function lockScreen(time) {
   only("lock");
   setClock(time);
-  const below = $("lock-below");
-  below.innerHTML = "";
-  if (caption) {
-    const c = document.createElement("span");
-    c.className = "ellipsis-caption";
-    c.textContent = caption;
-    below.appendChild(c);
-  }
+  $("lock-below").innerHTML = "";
 }
 
 // a notification, as on a phone: the sender's portrait on the left, their name and the message on the right
@@ -105,6 +130,26 @@ function notify(id, who, text, media) {
 const blackOn = () => { $("asleep").hidden = false; };
 const blackOff = () => { $("asleep").hidden = true; };
 
+// the black's own words (« Lundi, 7h58. », « À suivre… »), with or without the large REJOUER button
+function showCard(lines, again) {
+  const card = $("endcard");
+  card.innerHTML = "";
+  for (const l of [].concat(lines)) {
+    const p = document.createElement("p");
+    p.textContent = l;
+    card.appendChild(p);
+  }
+  if (again) {
+    const b = document.createElement("button");
+    b.className = "again";
+    b.textContent = "REJOUER";
+    b.onclick = () => location.reload();   // everything starts again: choices, chats, what was hidden
+    card.appendChild(b);
+  }
+  card.hidden = false;
+}
+const hideCard = () => { $("endcard").hidden = true; };
+
 // at the start: a click on the black wakes the phone (the clock), a click on the clock opens the contacts
 let wakeable = false, unlockable = false;
 let woken = null;   // set during the black at the start: called when the phone is woken by a click
@@ -120,12 +165,14 @@ $("lock").onclick = (e) => {
 function setWakeable(on) { wakeable = on; $("asleep").classList.toggle("wakeable", on); }
 function setUnlockable(on) { unlockable = on; $("lock").classList.toggle("unlockable", on); }
 
-// resolves after `ms` without a click (each click starts the wait again)
+// resolves after `ms` without a click (each click starts the wait again), on the story's clock
 function idle(ms) {
+  if (instant) return Promise.resolve();
+  const g = run;
   return new Promise((resolve) => {
-    let timer;
-    const arm = () => { clearTimeout(timer); timer = setTimeout(done, ms); };
-    const done = () => { document.removeEventListener("pointerdown", arm, true); resolve(); };
+    let tm = null;
+    const arm = () => { if (tm) timers.delete(tm); tm = { at: vnow + ms, fn: done }; timers.add(tm); };
+    const done = () => { document.removeEventListener("pointerdown", arm, true); if (g === run) resolve(); };
     document.addEventListener("pointerdown", arm, true);
     arm();
   });
@@ -133,17 +180,17 @@ function idle(ms) {
 
 // ---------- chats ----------
 
-// the other contacts, greyed: no messages in the MVP
+// the other contacts, greyed: no messages
 const others = [
-  { name: "Léa", avatar: "characters/char_lea", smiley: "ui/ui_smiley_lea" },
-  { name: "Thomas", avatar: "characters/char_thomas", smiley: "ui/ui_smiley_thomas" },
+  { name: "Léa", avatar: "characters/char_lea", smiley: "ui-contacts/ui_smiley_lea" },
   { name: "Sarah", avatar: "characters/char_sarah" },
   { name: "La Classe", avatar: "groups/group_class" },
 ];
-// the ruled lines of assets/ui/ui_contacts.png, in % of its height: a row sits between two
-const LINES = [13.75, 24.98, 36.28, 48.18, 61.02, 73.25, 84.49];
+// the contacts show six rows, each under its own drawn line (style.css)
+const ROWS = 6;
 let current = null;      // the chat on screen
-let pending = null;      // the replies waiting: { chat, options, resolve, left }
+let pending = null;      // the replies waiting: { chat, options, resolve }
+let activity = 0;        // counts the messages, so the contacts list the chat that spoke last on top
 
 function conv(id) {
   const c = chats[id];
@@ -152,7 +199,6 @@ function conv(id) {
     c.el.className = "conversation";
     c.el.hidden = true;
     $("conversations").appendChild(c.el);
-    c.lastTime = null;
   }
   return c.el;
 }
@@ -161,6 +207,7 @@ function openChat(id) {
   current = id;
   only("chat");
   for (const k in chats) if (chats[k].el) chats[k].el.hidden = k !== id;
+  document.querySelectorAll(".peek").forEach((p) => { p.hidden = p.dataset.chat !== id; });
   conv(id).hidden = false;
   chats[id].unread = false;
   chats[id].opened = true;
@@ -169,6 +216,15 @@ function openChat(id) {
   $("banner").innerHTML = "";
   $("chat-name").textContent = chats[id].name;
   $("chat-avatar").src = art(chats[id].avatar);
+  // a chat with faces shows them instead of its one picture
+  const faces = chats[id].faces;
+  $("chat-avatar").hidden = !!faces;
+  $("chat-faces").hidden = !faces;
+  if (faces) {
+    $("chat-faces").querySelectorAll(".faces-l, .faces-r").forEach((half, i) => {
+      half.innerHTML = faces[i].map((f) => `<img alt="" src="${art(f)}">`).join("");
+    });
+  }
   drawReplies();
   bottom(id);
 }
@@ -178,14 +234,12 @@ function openContacts() {
   only("contacts");
   const list = $("chat-list");
   list.innerHTML = "";
-  // the chats with messages first (the one talking now on top), then the others
-  const ids = Object.keys(chats).filter((id) => chats[id].el).reverse();
-  const rows = [...ids.map((id) => ({ ...chats[id], id })), ...others].slice(0, LINES.length - 1);
-  rows.forEach((c, i) => {
+  // the chats with messages first (the one that spoke last on top), then the others
+  const ids = Object.keys(chats).filter((id) => chats[id].el).sort((a, b) => (chats[b].lastAt || 0) - (chats[a].lastAt || 0));
+  const rows = [...ids.map((id) => ({ ...chats[id], id })), ...others].slice(0, ROWS);
+  rows.forEach((c) => {
     const row = document.createElement("button");
     row.className = "row";
-    row.style.top = LINES[i] + "%";
-    row.style.height = LINES[i + 1] - LINES[i] + "%";
     row.innerHTML = `<img class="avatar" alt=""><span class="row-name"></span>`;
     row.querySelector("img").src = art(c.avatar);
     row.querySelector(".row-name").textContent = c.name;
@@ -237,14 +291,21 @@ function put(id, who, text, media) {
       wrap.querySelector("img").src = VIDEO;
     }
     m.appendChild(wrap);
+    // the picture takes its height only once loaded: go down again then (unless the player scrolled up meanwhile)
+    const img = wrap.querySelector("img");
+    if (!img.complete) img.addEventListener("load", () => {
+      const el = conv(id);
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < img.clientHeight + 120) bottom(id);
+    }, { once: true });
   } else {
     const p = document.createElement("p");
     fill(p, text);
     m.appendChild(p);
   }
   conv(id).appendChild(m);
+  if (!quiet) chats[id].lastAt = ++activity;
   if (current !== id) {
-    chats[id].unread = true;
+    if (!quiet) chats[id].unread = true;
     if (who !== ME && !quiet) notify(id, who, text, media);
     if (!$("contacts").hidden) openContacts();   // the unread dot appears on its row
   }
@@ -252,8 +313,24 @@ function put(id, who, text, media) {
   return m;
 }
 
+// in a chat with faces (REQUINS), who is writing peeks out of the bottom line, three dots over the head
+// (Mia has no drawing yet: Sarah's stands in)
+const PEEK = { "Léa": "characters/char_lea", "Luca": "characters/char_thomas", "Mia": "characters/char_sarah",
+  "Sarah": "characters/char_sarah", "Camille": "characters/char_camille" };
+
 // the three dots under the name of who is writing; returns them, to be removed
 function dots(id, who) {
+  if (chats[id].faces && PEEK[who]) {
+    const p = document.createElement("div");
+    p.className = "peek";
+    p.dataset.chat = id;
+    p.hidden = current !== id;
+    p.innerHTML = `<div class="typing"><i></i><i></i><i></i></div><img alt="">`;
+    p.querySelector("img").src = art(PEEK[who]);
+    $("conversations").appendChild(p);
+    bottom(id);
+    return p;
+  }
   const t = document.createElement("div");
   t.className = "message";
   t.innerHTML = `<div class="message-author"></div><div class="typing"><i></i><i></i><i></i></div>`;
@@ -276,10 +353,10 @@ async function typesThenGivesUp(id, who) {
 
 // someone else writes: the three dots, then the message
 // `typing`: how long the dots stay (by default, from the message's length)
-async function say(id, who, text, media, wait = 700, typing) {
+async function say(id, who, text, media, wait = PACE.between, typing) {
   await sleep(wait);
   const t = dots(id, who);
-  await sleep(typing ?? (media ? 1400 : Math.min(500 + (text || "").length * 35, 1900)));
+  await sleep(typing ?? (media ? PACE.media : Math.min(PACE.typing[0] + (text || "").length * PACE.typing[1], PACE.typing[2])));
   t.remove();
   return put(id, who, text, media);
 }
@@ -287,16 +364,13 @@ async function say(id, who, text, media, wait = 700, typing) {
 // ---------- replies ----------
 
 // the replies, under a line; resolves with the index chosen, or -1 when the seconds run out
-// with `seconds`: a hidden time limit, counted from when the chat is open
+// with `seconds`: a hidden time limit, counted from when the chat is open (on the story's clock)
 function choose(id, options, seconds) {
   return new Promise((resolve) => {
     const p = { chat: id, options, resolve };
     pending = p;
     if (seconds) {
-      opened(id).then(() => {
-        if (pending !== p) return;   // already answered
-        p.timer = setTimeout(() => { if (pending === p) finish(-1); }, seconds * 1000);
-      });
+      opened(id).then(() => sleep(seconds * 1000)).then(() => { if (pending === p) finish(-1); });
     }
     drawReplies();
   });
@@ -304,7 +378,6 @@ function choose(id, options, seconds) {
 
 function finish(i) {
   const p = pending;
-  clearTimeout(p.timer);
   pending = null;
   drawReplies();
   p.resolve(i);
@@ -337,176 +410,265 @@ const stopSong = () => $("song").pause();
 
 // ---------- old film: the drawings with two versions (case, black screen, clock, hands) take turns ----------
 
-setInterval(() => document.body.classList.toggle("alt"), 160);
+// in the same beat, the six drawn lines take turns: data-line 0…5 on <html>
+let line = 0;
+document.documentElement.dataset.line = line;
+setInterval(() => {
+  document.body.classList.toggle("alt");
+  line = (line + 1) % 6;
+  document.documentElement.dataset.line = line;
+}, 160);
 
-// ---------- scene 1: Camille ----------
+// ---------- the story: ../story.js, played step by step ----------
 
-async function scene1() {
-  // three weeks ago: nothing to do with the karaoke
-  quiet = true;
-  label("camille", "lundi 23 novembre · 17h12");
-  put("camille", "Camille", "t'as pris les notes en histoire ?");
-  put("camille", ME, "ouais je te les envoie ce soir");
-  put("camille", "Camille", "merciii t'es la meilleure");
-  label("camille", "aujourd'hui · 19h58");
-  quiet = false;
+const S = STORY.steps;
+let ctx = null;           // the chat the story is writing in
+let at = null;            // the step being played
+let trail = [];           // the replies chosen so far: [{ id, pick }] (pick -1: said nothing in time)
+let replay = [];          // while replaying at once: the replies to choose again, in order
+let stopAt = null;        // while replaying at once: the step where it plays normally again
+const reached = new Set();   // the steps played (marked in the tree)
+const marks = {}, tagged = {};
 
-  // black; woken or not, her first message comes after 12 s without a click
+// the black at the start: `ms` without a click, or 1 s after the click that wakes the phone
+async function wake(ms) {
+  setUnlockable(true);
+  if (instant) { blackOff(); lockScreen("19h58"); return; }
   blackOn();
   setWakeable(true);
-  setUnlockable(true);
-  // 12 s without a click, or 1 s after a click wakes the phone
-  await Promise.race([idle(12000), new Promise((r) => { woken = () => sleep(1000).then(r); })]);
+  await Promise.race([idle(ms), new Promise((r) => { woken = () => sleep(1000).then(r); })]);
   woken = null;
   setWakeable(false);
   if (!$("asleep").hidden) { blackOff(); lockScreen("19h58"); }
-  // her message in two: clicked quickly, the chat shows her still writing the second
-  put("camille", "Camille", "trop désolée 😭");
-  // 4 s between her two messages: 2.1 s of nothing, then 1.9 s of dots
-  await say("camille", "Camille", "j'ai pris tes AirPods sans faire exprès", null, 2100, 1900);
+}
 
-  const first = ["trop bien, je les cherchais partout !", "pas de souci, ça arrive", "t'es vraiment tête en l'air, j'en avais besoin"];
-  const a = await choose("camille", first);
-  put("camille", ME, first[a]);
-
-  if (a < 2) {
-    // positive
-    await say("camille", "Camille", "déso encore, je te les rends lundi");
-    const second = ["t'inquiète, t'étais en feu à l'anni de léa !!", "merci, c'était trop bien de chanter ensemble l'autre soir :)"];
-    const b = await choose("camille", second);
-    put("camille", ME, second[b]);
-    await say("camille", "Camille", "❤️", null, 1000);
-    // after her heart she starts writing, 1 s, deletes it; the group comes in 2.5 s after the heart
-    await sleep(500);
-    const t = dots("camille", "Camille");
-    await sleep(1000);
-    t.remove();
-    await sleep(1000);
-    return;
-  } else {
-    // negative
-    await say("camille", "Camille", "oui j'ai la tête ailleurs, c'est pas facile en ce moment");
-    await sleep(2000);
-    await say("camille", "Camille", "désolée", null, 0);
-    const second = ["ah bon ? qu'est ce qui t'arrive ?", "oublie les pas lundi, c'est tout ce que je te demande"];
-    const b = await choose("camille", second);
-    put("camille", ME, second[b]);
-    if (b === 0) {
-      // she takes her time over this one, then quickly starts another and erases it after 0.7 s
-      await say("camille", "Camille", "c'est rien, je te les ramène lundi", null, 700, 3200);
-      await sleep(600);
-      const t = dots("camille", "Camille");
-      await sleep(700);
-      t.remove();
-      // the group comes in only once her dots are gone
-      await sleep(2500);
-      return;
+// one thing of a step's `do` (the list is in ../story.js)
+async function act([k, ...x]) {
+  const o = (typeof x[x.length - 1] === "object" && !Array.isArray(x[x.length - 1]) && k !== "media") ? x[x.length - 1] : {};
+  switch (k) {
+    case "in": ctx = x[0]; break;
+    case "quiet": quiet = x[0]; break;
+    case "time": label(ctx, x[0]); break;
+    case "system": label(ctx, x[0], "system"); break;
+    case "put": put(ctx, x[0], x[1]); break;
+    case "say": await say(ctx, x[0], x[1], null, o.wait, o.typing); break;
+    case "media": {
+      const opt = x[2] || {};
+      const m = await say(ctx, x[0], "", x[1], opt.wait, opt.typing);
+      if (x[1].tag) tagged[x[1].tag] = { el: m, who: x[0] };
+      break;
     }
-    // "oublie les pas lundi…": she starts writing at once, before the group comes in
-    typesThenGivesUp("camille", "Camille");
+    case "typing": { const t = dots(ctx, x[0]); await sleep(x[1]); t.remove(); break; }
+    case "dots": dots(ctx, x[0]); break;
+    case "givesUp": typesThenGivesUp(ctx, x[0]); break;
+    case "wait": await sleep(x[0]); break;
+    case "mark": marks[x[0]] = vnow; break;
+    case "waitSince": await sleep(Math.max(0, x[1] - (vnow - (marks[x[0]] ?? vnow)))); break;
+    // several people at once: each list plays on its own, side by side; the step goes on when all are done
+    case "together": await Promise.all(x.map(async (lane) => { for (const a of lane) await act(a); })); break;
+    case "ifNotOpened": if (!chats[x[0]].opened) for (const a of x[1]) await act(a); break;
+    case "delete": {
+      const t = tagged[x[0]];
+      if (!t) break;
+      const gone = document.createElement("p");
+      gone.className = "deleted";
+      gone.textContent = `${t.who} a supprimé ce message`;
+      if (t.el.querySelector(".media-wrap")) stopSong();
+      t.el.querySelector(".media-wrap, .meme")?.replaceWith(gone);
+      break;
+    }
+    case "open": openChat(x[0]); break;
+    case "wake": await wake(x[0]); break;
+    case "black": setUnlockable(false); stopSong(); hideCard(); blackOn(); await sleep(x[0]); break;
+    case "blackText": blackOn(); showCard(x[0], false); await sleep(x[1]); hideCard(); break;
+    case "lock": hideCard(); blackOff(); lockScreen(x[0]); break;
+    case "end": blackOn(); showCard(x[0], true); break;
   }
-  // a pause before the group comes in (the heart branch has its own, above)
-  await sleep(4500);
 }
 
-// ---------- scene 2: REQUINS ----------
-
-async function scene2() {
-  // earlier in the group, to scroll back to: Léa's birthday
-  quiet = true;
-  label("requins", "jeudi 10 décembre · 7h40");
-  put("requins", "Léa", "oubliez pas ce soir c'est mon anni !!");
-  put("requins", "Mia", "trop hâte");
-  put("requins", "Luca", "on ramène quoi ?");
-  put("requins", "Léa", "rien du tout, venez juste");
-  put("requins", "Elias", "je serai là vers 21h");
-  label("requins", "aujourd'hui · 10h12");
-  put("requins", "Léa", "merci pour hier soir les gens ❤️");
-  put("requins", "Mia", "meilleure soirée de l'année");
-  put("requins", "Elias", "j'ai plus de voix");
-  quiet = false;
-
-  label("requins", "aujourd'hui · 17h20");
-  label("requins", "Luca a changé la photo du groupe", "system");
-  label("requins", "Luca a renommé le groupe « REQUINS »", "system");
-  label("requins", "aujourd'hui · 20h01");
-  // the same evening, over Camille's chat: the group's messages come as notifications until it's opened
-  put("requins", "Luca", "on joue contre Servette demain, qui vient nous voir ?");
-  let lucaAt = Date.now();   // when Luca last wrote
-  // (Camille's typing is set off in each ending of scene 1, never at the same moment as a notification)
-
-  // the group, calmer: about 2 s between one message and the next one's dots
-  const GAP = 2000;
-  await say("requins", "Mia", "gros match ! vasiii", null, GAP);
-  await say("requins", "Léa", "je vais au marché avec ma famille", null, GAP);
-  await say("requins", "Léa", "zzzz", null, GAP);
-  // right after Léa's zzzz, if the group still isn't open: Luca asks you
-  if (!chats.requins.opened) {
-    await say("requins", "Luca", "@toi tu seras là ?", null, 1500);
-    lucaAt = Date.now();
-  }
-  // Léa's video: at least 7 s after Luca's last message
-  await sleep(Math.max(0, 7000 - (Date.now() - lucaAt) - 1400));
-  const video = await say("requins", "Léa", "", { kind: "video" }, 0);
-
-  await sleep(5000);
-  await say("requins", "Mia", "queen C !!!", null, 0);
-
-  const pick = await choose("requins", [
-    "faire un meme",
-    "c'est pas drôle, est-ce que Camille est d'accord avec ça ?",
-    "💀",
-  ], 12);
-
-  if (pick === 0) {
-    put("requins", ME, "", { kind: "meme", caption: "moi à 3h du mat au karaoké" });
-    await say("requins", "Luca", "💀");
-  } else if (pick === 1) {
-    put("requins", ME, "c'est pas drôle, est-ce que Camille est d'accord avec ça ?");
-    await say("requins", "Luca", "rabat joieeeee");
-    await say("requins", "Léa", "...", null, 1400);
-    await say("requins", "Léa", "c'est vrai qu'elle m'a dit de pas partager, faites pas tourner svp");
-    await sleep(1400);
-    // Léa deletes the video
-    const gone = document.createElement("p");
-    gone.className = "deleted";
-    gone.textContent = "Léa a supprimé ce message";
-    stopSong();
-    video.querySelector(".media-wrap").replaceWith(gone);
-    await say("requins", "Luca", "trop tard", null, 1400);
-    await say("requins", "Luca", "", { kind: "meme", caption: "queen C en tournée mondiale 👑" }, 600);
-  } else {
-    if (pick === 2) put("requins", ME, "💀");
-    await say("requins", "Luca", "vous le trouvez cmt ?", null, 900);
-  }
-  // the last word: Camille
-  await say("camille", "Camille", "t'es dans le groupe avec luca et léa ?", null, 3000);
-  await sleep(5000);
+// a step's replies: chosen by the player, or again at once while replaying
+async function ask(id) {
+  const c = S[id].choose;
+  if (instant) return replay.shift() ?? 0;
+  await sleep(PACE.replies);   // time to read the last message before the replies come
+  return choose(S[id].chat, c.options.map((o) => o.text), c.seconds);
 }
 
-// ---------- the end of the MVP ----------
+// play from step `id` until the story ends (or another play starts: back, jump)
+async function play(id) {
+  const g = run;
+  while (id && g === run) {
+    if (instant && id === stopAt) land(id);
+    at = id;
+    reached.add(id);
+    drawTree();
+    const step = S[id];
+    if (step.chat) ctx = step.chat;
+    for (const a of step.do || []) { await act(a); if (g !== run) return; }
+    if (step.choose) {
+      const i = await ask(id);
+      if (g !== run) return;
+      trail.push({ id, pick: i });
+      const o = i < 0 ? { to: step.choose.silence, send: false } : step.choose.options[i];
+      for (const a of o.before || []) await act(a);
+      if (o.send !== false) {
+        if (typeof o.send === "object") put(step.chat, ME, "", o.send);
+        else put(step.chat, ME, o.send ?? o.text);
+      }
+      id = o.to;
+    } else id = step.next;
+  }
+}
 
-async function end() {
-  setUnlockable(false);
-  stopSong();
-  blackOn();
-  await sleep(1500);
-  blackOff();
-  only("lock");
+// the end of a replay at once: from here the story plays normally, in the step's chat
+function land(id) {
+  instant = false;
+  $("banner").innerHTML = ""; $("banner").hidden = true;
   $("lock-below").innerHTML = "";
-  setClock("20h06");
-  const c = document.createElement("span");
-  c.className = "ellipsis-caption";
-  c.textContent = "à suivre";
-  const again = document.createElement("button");
-  again.className = "primary";
-  again.textContent = "Rejouer →";
-  again.onclick = () => location.reload();
-  $("lock-below").append(c, again);
+  if (S[id].chat && id !== "black") openChat(S[id].chat);
 }
 
-(async () => {
-  await scene1();
-  await scene2();
-  await end();
-})();
+// everything as before the story: no chats, no replies, the clock, no notifications
+function resetWorld() {
+  pending = null; current = null; ctx = null; quiet = false; woken = null; activity = 0;
+  timers.clear();
+  trail = []; reached.clear();
+  for (const k in tagged) delete tagged[k];
+  for (const k in marks) delete marks[k];
+  for (const k in chats) Object.assign(chats[k], { el: null, opened: false, unread: false, onOpen: null, lastAt: 0 });
+  $("conversations").innerHTML = "";
+  $("composer").innerHTML = "";
+  $("banner").innerHTML = ""; $("banner").hidden = true;
+  $("lock-below").innerHTML = "";
+  stopSong(); $("song").currentTime = 0;
+  hideCard(); blackOff(); setWakeable(false); setUnlockable(false);
+  clockAt = null;
+  only("lock");
+}
+
+// play the story up to step `target` at once, choosing `picks` on the way, then normally from there
+function goTo(target, picks) {
+  run++;
+  resetWorld();
+  replay = [...picks];
+  stopAt = target;
+  instant = target !== STORY.start;
+  play(STORY.start);
+}
+
+// the way from the start to a step: the replies to choose on the way (the first ones that lead there)
+function pathTo(target) {
+  const prev = { [STORY.start]: null };
+  const queue = [STORY.start];
+  while (queue.length) {
+    const id = queue.shift();
+    if (id === target) break;
+    const s = S[id];
+    const out = s.choose
+      ? [...s.choose.options.map((o, i) => [o.to, i]), ...(s.choose.silence ? [[s.choose.silence, -1]] : [])]
+      : (s.next ? [[s.next, null]] : []);
+    for (const [to, pick] of out) if (!(to in prev)) { prev[to] = [id, pick]; queue.push(to); }
+  }
+  const picks = [];
+  for (let id = target; prev[id]; id = prev[id][0]) if (prev[id][1] !== null) picks.unshift(prev[id][1]);
+  return picks;
+}
+
+// ---------- dev: the bar (Cmd+E), the switches to compare, and moving in the story ----------
+
+// Cmd+E (Ctrl+E): inside the bar's frame, passed on to the bar (which opens the panel with it);
+// opened alone (online), it shows and hides the dev panel itself, at once
+const framed = window.parent !== window;
+const showDev = (on) => {
+  document.documentElement.toggleAttribute("data-dev-on", on);
+  $("dev-panel").hidden = !on;
+};
+addEventListener("keydown", (e) => {
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === "KeyE") {
+    e.preventDefault();
+    if (framed) window.parent.postMessage({ barToggle: true }, "*");
+    else showDev(!document.documentElement.hasAttribute("data-dev-on"));
+  }
+});
+
+// each switch: two or three values (a click goes to the next), written on <html> as data-hl, data-hl-art, data-group…; a click changes it at once.
+// Remembered in this browser, and used only inside the bar: opened alone, the page starts with the first values.
+const SETS = "transferee-v03:";
+document.querySelectorAll("#dev-panel [data-set]").forEach((b) => {
+  const { set, a } = b.dataset;
+  const values = [a, b.dataset.b, b.dataset.c].filter(Boolean);
+  let v = a;
+  if (framed) try { const kept = localStorage.getItem(SETS + set); if (values.includes(kept)) v = kept; } catch {}
+  const show = () => {
+    document.documentElement.dataset[set.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = v;
+    b.querySelector("span").textContent = v;
+    b.setAttribute("aria-pressed", String(v !== a));
+  };
+  b.onclick = () => {
+    v = values[(values.indexOf(v) + 1) % values.length];
+    try { v === a ? localStorage.removeItem(SETS + set) : localStorage.setItem(SETS + set, v); } catch {}
+    show();
+  };
+  show();
+});
+
+// ← back: to the last reply chosen, asked again (from the very start if none yet)
+$("dev-back").onclick = () => {
+  const last = trail[trail.length - 1];
+  if (!last) return goTo(STORY.start, []);
+  goTo(last.id, trail.slice(0, -1).map((t) => t.pick));
+};
+
+// pause: the others stop (their messages, their dots, the time to answer); the player can still read and answer
+$("dev-pause").onclick = () => {
+  paused = !paused;
+  $("dev-pause").setAttribute("aria-pressed", String(paused));
+  $("dev-pause").textContent = paused ? "▶ play" : "❚❚ pause";
+};
+
+// the tree: every step, the replies as branches; the step playing marked; a click on a step goes there
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function summary(s) {
+  if (s.choose) return "replies";
+  const l = (s.do || []).find((a) => ["say", "put", "media"].includes(a[0]));
+  if (!l) return s.note || "";
+  return l[0] === "media" ? `${l[1]} · [${l[2].kind}]` : `${l[1]} · ${l[2]}`;
+}
+function drawTree() {
+  $("dev-at").textContent = at ? `(${at})` : "";
+  if ($("tree").hidden) return;
+  const seen = new Set();
+  const node = (id) => {
+    const cls = (id === at ? " here" : "") + (reached.has(id) ? " done" : "");
+    if (seen.has(id)) return `<li><button type="button" class="tree-step tree-join${cls}" data-go="${id}">↪ (${id})</button></li>`;
+    seen.add(id);
+    const s = S[id];
+    const self = `<button type="button" class="tree-step${cls}" data-go="${id}"><b>(${id})</b> ${esc(summary(s))}</button>`;
+    if (s.choose) {
+      const branches = s.choose.options.map((o) => `<li class="tree-reply">« ${esc(o.text)} »<ul>${node(o.to)}</ul></li>`).join("")
+        + (s.choose.silence ? `<li class="tree-reply">nothing in ${s.choose.seconds} s<ul>${node(s.choose.silence)}</ul></li>` : "");
+      return `<li>${self}<ul>${branches}</ul></li>`;
+    }
+    return `<li>${self}</li>` + (s.next ? node(s.next) : "");
+  };
+  $("tree").innerHTML = `<ul>${node(STORY.start)}</ul>`;
+  $("tree").querySelectorAll("[data-go]").forEach((b) => {
+    b.onclick = () => goTo(b.dataset.go, pathTo(b.dataset.go));
+  });
+  $("tree").querySelector(".here")?.scrollIntoView({ block: "nearest" });
+}
+$("dev-tree").onclick = () => {
+  $("tree").hidden = !$("tree").hidden;
+  $("dev-tree").setAttribute("aria-pressed", String(!$("tree").hidden));
+  drawTree();
+};
+
+// the bar's dev square opens the panel (data-dev-on on <html>; anything data-dev shows with it)
+addEventListener("message", (e) => {
+  if (typeof e.data?.barDev !== "boolean") return;
+  showDev(e.data.barDev);
+});
+
+// ---------- go ----------
+
+goTo(STORY.start, []);
