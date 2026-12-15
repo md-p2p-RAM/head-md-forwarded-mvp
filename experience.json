@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "title": "Forwarded",
+  "description": "Ouvre une messagerie dessinée à la main, lis les messages de Camille et choisis ce que tu lui réponds.",
+  "icon": "./icon.png",
+  "previewImage": "./preview.webp",
+  "language": "fr"
+}
