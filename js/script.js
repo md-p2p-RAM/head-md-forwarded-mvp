@@ -38,9 +38,18 @@ const VIDEO = "assets/media/msg_video.png";
 
 // the drawn emoji: these characters show as drawings wherever they're written
 const EMOJI = { "❤️": "ui-symbols/emoji_heart", "💀": "ui-symbols/emoji_skull", "😭": "ui-symbols/emoji_cry" };
-// write `text` into `el`, the drawn emoji as pictures; a message of emoji only gets them big
+// the language (dev switch, data-lang on <html>): French as written in story.js, or English from story-en.js
+const english = () => document.documentElement.dataset.lang === "en";
+// a French line in the language shown (a line missing from story-en.js stays French); times 20h01 → 20:01
+function t(fr) {
+  if (!english() || !fr) return fr;
+  return STORY_EN[fr] ?? fr.replace(/^(\d{1,2})h(\d{2})$/, "$1:$2");
+}
+
+// write `text` into `el` (in the language shown), the drawn emoji as pictures; a message of emoji only gets them big
 function fill(el, text) {
   el.textContent = "";
+  text = t(text);
   for (const part of text.split(/(❤️|💀|😭)/u)) {
     if (!part) continue;
     if (EMOJI[part]) {
@@ -74,7 +83,7 @@ let clockAt = null;   // the time shown, in minutes
 function setClock(time) {
   const target = hm(time);
   const gap = clockAt === null ? 0 : ((target - clockAt) % 720 + 720) % 720;
-  $("clock-time").textContent = time;
+  $("clock-time").textContent = t(time);
   const hands = [[$("hour"), 0.5], [$("minute"), 6]];
   const start = target - gap;
   for (const [hand, k] of hands) { hand.style.transition = "none"; hand.style.transform = `rotate(${start * k}deg)`; }
@@ -106,7 +115,7 @@ function notice(from, text, onclick) {
   n.className = "lock-notice";
   n.innerHTML = "<img alt=''><span><b></b><i></i></span>";
   n.querySelector("img").src = art(chats[from].avatar);
-  n.querySelector("b").textContent = chats[from].name;
+  n.querySelector("b").textContent = t(chats[from].name);
   fill(n.querySelector("i"), text);
   n.onclick = onclick;
   return n;
@@ -116,9 +125,19 @@ function notice(from, text, onclick) {
 // It never stops the story. Notifications pile up like post-its: each new one lands on the others,
 // a little shifted and tilted; opening a chat clears the pile.
 const TILTS = [[0, 0, -1.2], [5, -4, 1.6], [-4, 3, -2.4], [3, 5, 0.8], [-6, -2, 2.2], [2, -5, -0.6]];
+// the post-it's pictures, read and made ready as the page opens: the first one to arrive then unrolls smoothly
+// (unprepared, the browser froze its first frames while reading the big strip of the arrival)
+const POSTIT = ["ui_notifications/notif_in", "ui-global/ui_notification-b", "ui-global/ui_notification_hover-b"]
+  .map((f) => Object.assign(new Image(), { src: art(f) }));
+let postitReady = false;
+const postitsReady = Promise.all(POSTIT.map((i) => i.decode().catch(() => {}))).then(() => { postitReady = true; });
+
 function notify(id, who, text, media) {
-  const what = media ? (media.kind === "video" ? "a envoyé une vidéo" : "a envoyé une image") : text;
-  const line = id === "requins" ? `${who} : ${what}` : (media ? `${who} ${what}` : what);
+  // in the rare case a post-it comes before its pictures are ready, it waits for them
+  if (!postitReady) { const r = run; postitsReady.then(() => { if (r === run) notify(id, who, text, media); }); return; }
+  const what = t(media ? (media.kind === "video" ? "a envoyé une vidéo" : "a envoyé une image") : text);
+  const colon = english() ? ": " : " : ";
+  const line = id === "requins" ? `${t(who)}${colon}${what}` : (media ? `${t(who)} ${what}` : what);
   const n = notice(id, line, () => openChat(id));
   const pile = !$("lock").hidden ? $("lock-below") : $("banner");
   const [x, y, r] = TILTS[pile.querySelectorAll(".lock-notice").length % TILTS.length];
@@ -136,13 +155,13 @@ function showCard(lines, again) {
   card.innerHTML = "";
   for (const l of [].concat(lines)) {
     const p = document.createElement("p");
-    p.textContent = l;
+    p.textContent = t(l);
     card.appendChild(p);
   }
   if (again) {
     const b = document.createElement("button");
     b.className = "again";
-    b.textContent = "REJOUER";
+    b.textContent = t("REJOUER");
     b.onclick = () => location.reload();   // everything starts again: choices, chats, what was hidden
     card.appendChild(b);
   }
@@ -150,8 +169,9 @@ function showCard(lines, again) {
 }
 const hideCard = () => { $("endcard").hidden = true; };
 
-// at the start: a click on the black wakes the phone (the clock), a click on the clock opens the contacts
-let wakeable = false, unlockable = false;
+// at the start: a click on the black wakes the phone (the clock). From the clock, only a notification opens
+// something: its own chat (the other chats are reached from inside the app, with ‹)
+let wakeable = false;
 let woken = null;   // set during the black at the start: called when the phone is woken by a click
 $("asleep").onclick = () => {
   if (!wakeable) return;
@@ -159,11 +179,7 @@ $("asleep").onclick = () => {
   lockScreen("19h58");
   if (woken) woken();
 };
-$("lock").onclick = (e) => {
-  if (unlockable && !e.target.closest(".lock-notice")) openContacts();
-};
 function setWakeable(on) { wakeable = on; $("asleep").classList.toggle("wakeable", on); }
-function setUnlockable(on) { unlockable = on; $("lock").classList.toggle("unlockable", on); }
 
 // resolves after `ms` without a click (each click starts the wait again), on the story's clock
 function idle(ms) {
@@ -211,10 +227,12 @@ function openChat(id) {
   conv(id).hidden = false;
   chats[id].unread = false;
   chats[id].opened = true;
+  chats[id].unseen = false;
+  openGates(id);
   if (chats[id].onOpen) chats[id].onOpen();
   $("banner").hidden = true;
   $("banner").innerHTML = "";
-  $("chat-name").textContent = chats[id].name;
+  $("chat-name").textContent = t(chats[id].name);
   $("chat-avatar").src = art(chats[id].avatar);
   // a chat with faces shows them instead of its one picture
   const faces = chats[id].faces;
@@ -242,7 +260,7 @@ function openContacts() {
     row.className = "row";
     row.innerHTML = `<img class="avatar" alt=""><span class="row-name"></span>`;
     row.querySelector("img").src = art(c.avatar);
-    row.querySelector(".row-name").textContent = c.name;
+    row.querySelector(".row-name").textContent = t(c.name);
     if (c.unread) row.insertAdjacentHTML("beforeend", `<span class="unread-dot"></span>`);
     if (c.smiley) row.insertAdjacentHTML("beforeend", `<img class="smiley" alt="" src="${art(c.smiley)}">`);
     if (c.id) row.onclick = () => openChat(c.id);
@@ -257,12 +275,25 @@ const bottom = (id) => { const el = conv(id); el.scrollTop = el.scrollHeight; };
 function label(id, text, cls = "time-label") {
   const d = document.createElement("div");
   d.className = cls;
-  d.textContent = text;
+  d.textContent = t(text);
   conv(id).appendChild(d);
   bottom(id);
 }
 
 // resolves once the chat has been opened
+// linear (dev switch): a chat that isn't open gets one notification, then the story waits for the player to open it
+const linear = () => document.documentElement.dataset.linear === "on";
+let gates = [];   // waiting for a chat to be opened: { id, go, g }
+function gate(id) {
+  if (!linear() || instant || quiet || !id || current === id || !chats[id].unseen) return null;
+  return new Promise((go) => gates.push({ id, go, g: run }));
+}
+function openGates(id) {
+  const ready = gates.filter((x) => (id === undefined || x.id === id) && x.g === run);
+  gates = gates.filter((x) => !ready.includes(x) && x.g === run);
+  ready.forEach((x) => x.go());
+}
+
 const opened = (id) => new Promise((r) => { if (chats[id].opened) r(); else chats[id].onOpen = r; });
 
 // messages already there before the story starts make no notification
@@ -275,7 +306,7 @@ function put(id, who, text, media) {
   // every message under its sender's name; mine on the right, under a blue Moi
   const a = document.createElement("div");
   a.className = "message-author";
-  a.textContent = who;
+  a.textContent = t(who);
   m.appendChild(a);
   if (media) {
     const wrap = document.createElement("div");
@@ -287,7 +318,7 @@ function put(id, who, text, media) {
     } else {
       wrap.className = "meme";
       wrap.innerHTML = `<strong></strong><div class="crop"><img alt=""></div>`;
-      wrap.querySelector("strong").textContent = media.caption;
+      wrap.querySelector("strong").textContent = t(media.caption);
       wrap.querySelector("img").src = VIDEO;
     }
     m.appendChild(wrap);
@@ -306,7 +337,7 @@ function put(id, who, text, media) {
   if (!quiet) chats[id].lastAt = ++activity;
   if (current !== id) {
     if (!quiet) chats[id].unread = true;
-    if (who !== ME && !quiet) notify(id, who, text, media);
+    if (who !== ME && !quiet) { notify(id, who, text, media); chats[id].unseen = true; }
     if (!$("contacts").hidden) openContacts();   // the unread dot appears on its row
   }
   bottom(id);
@@ -331,13 +362,13 @@ function dots(id, who) {
     bottom(id);
     return p;
   }
-  const t = document.createElement("div");
-  t.className = "message";
-  t.innerHTML = `<div class="message-author"></div><div class="typing"><i></i><i></i><i></i></div>`;
-  t.firstChild.textContent = who;
-  conv(id).appendChild(t);
+  const d = document.createElement("div");
+  d.className = "message";
+  d.innerHTML = `<div class="message-author"></div><div class="typing"><i></i><i></i><i></i></div>`;
+  d.firstChild.textContent = t(who);
+  conv(id).appendChild(d);
   bottom(id);
-  return t;
+  return d;
 }
 
 // someone writes for a while, stops, tries once more briefly, then gives up for good; nothing is sent
@@ -432,7 +463,6 @@ const marks = {}, tagged = {};
 
 // the black at the start: `ms` without a click, or 1 s after the click that wakes the phone
 async function wake(ms) {
-  setUnlockable(true);
   if (instant) { blackOff(); lockScreen("19h58"); return; }
   blackOn();
   setWakeable(true);
@@ -444,6 +474,8 @@ async function wake(ms) {
 
 // one thing of a step's `do` (the list is in ../story.js)
 async function act([k, ...x]) {
+  // linear: someone about to write in a chat whose notification hasn't been opened yet waits for it
+  if (["put", "say", "media", "typing", "dots", "givesUp"].includes(k)) { const w = gate(ctx); if (w) await w; }
   const o = (typeof x[x.length - 1] === "object" && !Array.isArray(x[x.length - 1]) && k !== "media") ? x[x.length - 1] : {};
   switch (k) {
     case "in": ctx = x[0]; break;
@@ -468,18 +500,18 @@ async function act([k, ...x]) {
     case "together": await Promise.all(x.map(async (lane) => { for (const a of lane) await act(a); })); break;
     case "ifNotOpened": if (!chats[x[0]].opened) for (const a of x[1]) await act(a); break;
     case "delete": {
-      const t = tagged[x[0]];
-      if (!t) break;
+      const tg = tagged[x[0]];
+      if (!tg) break;
       const gone = document.createElement("p");
       gone.className = "deleted";
-      gone.textContent = `${t.who} a supprimé ce message`;
-      if (t.el.querySelector(".media-wrap")) stopSong();
-      t.el.querySelector(".media-wrap, .meme")?.replaceWith(gone);
+      gone.textContent = `${t(tg.who)} ${t("a supprimé ce message")}`;
+      if (tg.el.querySelector(".media-wrap")) stopSong();
+      tg.el.querySelector(".media-wrap, .meme")?.replaceWith(gone);
       break;
     }
     case "open": openChat(x[0]); break;
     case "wake": await wake(x[0]); break;
-    case "black": setUnlockable(false); stopSong(); hideCard(); blackOn(); await sleep(x[0]); break;
+    case "black": stopSong(); hideCard(); blackOn(); await sleep(x[0]); break;
     case "blackText": blackOn(); showCard(x[0], false); await sleep(x[1]); hideCard(); break;
     case "lock": hideCard(); blackOff(); lockScreen(x[0]); break;
     case "end": blackOn(); showCard(x[0], true); break;
@@ -532,16 +564,17 @@ function land(id) {
 function resetWorld() {
   pending = null; current = null; ctx = null; quiet = false; woken = null; activity = 0;
   timers.clear();
+  gates = [];
   trail = []; reached.clear();
   for (const k in tagged) delete tagged[k];
   for (const k in marks) delete marks[k];
-  for (const k in chats) Object.assign(chats[k], { el: null, opened: false, unread: false, onOpen: null, lastAt: 0 });
+  for (const k in chats) Object.assign(chats[k], { el: null, opened: false, unread: false, unseen: false, onOpen: null, lastAt: 0 });
   $("conversations").innerHTML = "";
   $("composer").innerHTML = "";
   $("banner").innerHTML = ""; $("banner").hidden = true;
   $("lock-below").innerHTML = "";
   stopSong(); $("song").currentTime = 0;
-  hideCard(); blackOff(); setWakeable(false); setUnlockable(false);
+  hideCard(); blackOff(); setWakeable(false);
   clockAt = null;
   only("lock");
 }
@@ -606,11 +639,26 @@ document.querySelectorAll("#dev-panel [data-set]").forEach((b) => {
   };
   b.onclick = () => {
     v = values[(values.indexOf(v) + 1) % values.length];
+    if (set === "lang") { relang(v); return; }
+    if (set === "linear" && v === "off") setTimeout(() => openGates());   // turned off: whatever waited goes on
     try { v === a ? localStorage.removeItem(SETS + set) : localStorage.setItem(SETS + set, v); } catch {}
     show();
   };
   show();
+  if (set === "lang") document.documentElement.lang = v;
 });
+
+// the language changed: everything written again in it, at once, back to the step where the story is
+function relang(v) {
+  try { v === "fr" ? localStorage.removeItem(SETS + "lang") : localStorage.setItem(SETS + "lang", v); } catch {}
+  document.documentElement.dataset.lang = v;
+  document.documentElement.lang = v;
+  const b = document.querySelector('#dev-panel [data-set="lang"]');
+  b.querySelector("span").textContent = v;
+  b.setAttribute("aria-pressed", String(v !== "fr"));
+  $("back").setAttribute("aria-label", t("Retour aux contacts"));
+  if (typeof goTo === "function" && at) goTo(at, trail.map((x) => x.pick));
+}
 
 // ← back: to the last reply chosen, asked again (from the very start if none yet)
 $("dev-back").onclick = () => {
@@ -645,7 +693,7 @@ function drawTree() {
     const s = S[id];
     const self = `<button type="button" class="tree-step${cls}" data-go="${id}"><b>(${id})</b> ${esc(summary(s))}</button>`;
     if (s.choose) {
-      const branches = s.choose.options.map((o) => `<li class="tree-reply">« ${esc(o.text)} »<ul>${node(o.to)}</ul></li>`).join("")
+      const branches = s.choose.options.map((o) => `<li class="tree-reply">« ${esc(t(o.text))} »<ul>${node(o.to)}</ul></li>`).join("")
         + (s.choose.silence ? `<li class="tree-reply">nothing in ${s.choose.seconds} s<ul>${node(s.choose.silence)}</ul></li>` : "");
       return `<li>${self}<ul>${branches}</ul></li>`;
     }

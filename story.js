@@ -199,7 +199,13 @@ const STORY = { start: "before", steps: {
 
   "luca-ask": { chat: "luca", choose: { options: [
     { text: "luca je te connais, tu vas l'envoyer sur le groupe de memes de l'école ?", to: "luca-asked" },
+    { text: "t'es un tueur 💀", to: "killer" },
   ] } },
+
+  // the player cheers him on: Luca isn't stopped
+  "killer": { chat: "luca", do: [
+    ["say", "Luca", "mdrr je sais"],
+  ], next: "last-word" },
 
   "luca-asked": { chat: "luca", do: [
     ["say", "Luca", "peut-être pk ?"],

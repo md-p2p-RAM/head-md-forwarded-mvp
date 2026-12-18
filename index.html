@@ -65,6 +65,8 @@
   <button type="button" data-set="group" data-a="row" data-b="right">REQUINS <span></span></button>
   <button type="button" data-set="arrive" data-a="unroll" data-b="instant">arrival <span></span></button>
   <button type="button" data-set="fold" data-a="bottom" data-b="top">corner <span></span></button>
+  <button type="button" data-set="lang" data-a="fr" data-b="en">language <span></span></button>
+  <button type="button" data-set="linear" data-a="off" data-b="on">linear <span></span></button>
   <!-- moving in the story: back to the last reply, the others paused, the tree of every step (click one to go there) -->
   <span class="dev-story"><button type="button" id="dev-back">← back</button><button type="button" id="dev-pause" aria-pressed="false">❚❚ pause</button><button type="button" id="dev-tree" aria-pressed="false">tree</button><span id="dev-at"></span></span>
 </aside>
@@ -72,6 +74,6 @@
 <!-- the video's sound: Last Friday Night, Simlish -->
 <audio id="song" src="assets/sound/last-friday-night_simlish.m4a" preload="auto"></audio>
 <!-- the story, the project's (one for every version), then this version's way of showing it -->
-<script>document.write(`<script src="story.js?${Date.now()}"><\/script><script src="js/script.js?${Date.now()}"><\/script>`);</script>
+<script>document.write(`<script src="story.js?${Date.now()}"><\/script><script src="story-en.js?${Date.now()}"><\/script><script src="js/script.js?${Date.now()}"><\/script>`);</script>
 </body>
 </html>
